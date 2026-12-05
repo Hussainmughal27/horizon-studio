@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Admin | Horizon Web Studio</title>
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#03070d">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <!-- Security rule: this page may only run its own scripts and talk to your Supabase project. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co; frame-src https://lookerstudio.google.com; base-uri 'none'; form-action 'none'">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist+Mono:wght@400;500&family=Inter+Tight:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="admin.css">
+</head>
+<body>
+  <div id="app" aria-live="polite"></div>
+  <div id="toasts" role="status" aria-live="polite"></div>
+  <noscript><p class="noscript">The admin panel needs JavaScript turned on.</p></noscript>
+  <script src="../js/config.js"></script>
+  <script src="../js/supabase-lite.js"></script>
+  <script src="admin.js"></script>
+</body>
+</html>

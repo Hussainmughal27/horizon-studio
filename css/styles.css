@@ -706,3 +706,6 @@ a:hover .card-arrow, a:focus-visible .card-arrow { opacity: 1; translate: 0 0; }
 :root[data-theme="light"] .hero :focus-visible { outline-color: var(--cyan); }
 :root[data-theme="light"] .menu:not(.open) { background: #eaf3f9; }
 :root[data-theme="light"] .cover, html[data-theme="light"].arriving::before { background: #cdeaf7; }
+
+/* shown when there are no published projects */
+.empty-note { padding: 120px 20px; text-align: center; opacity: .7; width: 100%; }

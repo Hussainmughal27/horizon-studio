@@ -21,7 +21,7 @@
     `<div class="media ${cls}" style="aspect-ratio:${p.width}/${p.height}"><img src="${esc(p.image)}" alt="Screenshot of the ${esc(p.title)} website" width="${p.width}" height="${p.height}" ${lazy ? 'loading="lazy"' : ""}></div>`;
 
   const projectLinks = (p, cls = "") => `<div class="project-links">
-      <a class="btn accent ${cls}" href="${esc(p.live)}" ${ext} aria-label="Live preview of ${esc(p.title)}">Live Preview ${arrow}</a>
+      ${p.live ? `<a class="btn accent ${cls}" href="${esc(p.live)}" ${ext} aria-label="Live preview of ${esc(p.title)}">Live Preview ${arrow}</a>` : ""}
       ${p.source ? `<a class="text-link" href="${esc(p.source)}" ${ext} aria-label="Source code of ${esc(p.title)}">Source code ${out}</a>` : ""}
     </div>`;
 
@@ -129,6 +129,9 @@
       <div class="work-caption"><h3>${esc(p.title)}</h3><p class="mono">${esc(p.description)}</p>${projectLinks(p)}</div>
     </article>`).join(""));
 
+  // no published projects yet (for example everything is a draft)
+  if (!S.projects.length) fill("#work-cards", '<p class="mono empty-note">New projects are on the way.</p>');
+
   const money = (n) => "PKR " + n.toLocaleString("en-US");
   fill("#plans", S.packages.map((p) => `
     <article class="plan${p.featured ? " featured" : ""}" data-reveal="up">
@@ -149,7 +152,8 @@
 
   if (page === "projects") {
     const [first, ...rest] = S.projects;
-    fill("#latest", `<a href="project.html?slug=${first.slug}">${media(first, "", false)}<span class="caption"><span class="mono">Featured project</span><b>${esc(first.title)}</b></span></a>`);
+    if (!first) { fill("#latest", '<p class="mono empty-note">New projects are on the way.</p>'); $(".project-list")?.remove(); }
+    else fill("#latest", `<a href="project.html?slug=${first.slug}">${media(first, "", false)}<span class="caption"><span class="mono">Featured project</span><b>${esc(first.title)}</b></span></a>`);
     fill("#project-grid", rest.map((p) => `<article class="pcard" data-reveal="up"><a href="project.html?slug=${p.slug}"><span class="shot">${media(p)}${cardArrow}</span><h2>${esc(p.title)}</h2></a><p class="mono">${esc(p.description)}</p>${projectLinks(p)}</article>`).join(""));
   }
 

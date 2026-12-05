@@ -44,6 +44,11 @@ Visitors' form details pass through that service to your inbox.
 
 To use another service, change `formEndpoint` in `js/data.js` and check the reply check in `js/site.js`.
 
+## Admin panel and analytics (new)
+
+Private admin at `/admin/` (projects, image upload, analytics) using Supabase and Google Analytics 4.
+Start with **SETUP-GUIDE.md**. If Supabase is not set up, the site keeps working from `js/data.js`.
+
 ## Edit content
 
 - `js/data.js`: contact links, projects, services, package prices and features, process, highlight cards
