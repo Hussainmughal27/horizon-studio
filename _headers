@@ -1,0 +1,8 @@
+# Cloudflare reads this file to set caching. Pictures are kept 1 day, CSS/JS 10 minutes
+# (same as GitHub Pages), pages are always checked fresh. Nothing else is changed.
+/assets/*
+  Cache-Control: public, max-age=86400
+/css/*
+  Cache-Control: public, max-age=600
+/js/*
+  Cache-Control: public, max-age=600
