@@ -301,6 +301,7 @@
       });
       node.replaceWith(frag);
     });
+    el.classList.add("ready"); // text was hidden until now, so it never shows twice
   }
   $$("[data-words]").forEach(wordsOf);
 
