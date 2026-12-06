@@ -802,3 +802,7 @@ a:hover .card-arrow, a:focus-visible .card-arrow { opacity: 1; translate: 0 0; }
 /* reload in Hell mode: keep the cyan picture hidden until the red one is ready, so it never flashes */
 .boot-red .hero-bg img:not(.hero-red) { visibility: hidden; }
 .boot-red .hero-red { transition: none; }
+
+/* black hole (cyan and red together) sits a little lower, away from the menu bar */
+.hero-bg img { margin-top: calc(var(--u) * 43); }
+@media (max-width: 809.98px), (max-aspect-ratio: 5/4) { .hero-bg img { margin-top: 24px; } }
