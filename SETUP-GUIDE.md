@@ -88,7 +88,7 @@ Visits from your own computer are not counted on localhost, and once you log in 
 
 Upload the whole folder the same way you already publish your website (for example, push to GitHub Pages). Then visit `yourwebsite.com/admin/`.
 
-Bookmark the admin address. It is not linked from anywhere o   n your website and is hidden from search engines.
+Bookmark the admin address. It is not linked from anywhere on your website and is hidden from search engines.
 
 ---
 

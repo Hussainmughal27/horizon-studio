@@ -37,11 +37,52 @@ window.SITE = {
     { label: "Additional service", title: "Website Maintenance", text: "Continuous UI refinements, speed optimization, accessibility upgrades, and reliable technical care for existing websites." }
   ],
 
+  // ---------- PRICES ----------
+  // Every visitor sees US dollars (USD) first. A visitor from another country also gets ONE extra
+  // button with their own currency (Italy: EUR, Canada: CAD, Pakistan: PKR ...). Visitors in the
+  // USA, and anywhere not listed below, see USD only.
+  //
+  // 1) "price" and "bundle" are in USD. Change them here.
+  // 2) A local price is worked out as: USD price x "rate", rounded to the nearest "step".
+  // 3) Want an exact price for one country? Add it to that package under "prices" (see PKR and GBP).
+  currencies: {
+    PKR: { rate: 280,  step: 500 },
+    GBP: { rate: 0.78, step: 5 },
+    EUR: { rate: 0.92, step: 5 },
+    CAD: { rate: 1.37, step: 5 },
+    AUD: { rate: 1.52, step: 5 },
+    NZD: { rate: 1.65, step: 5 },
+    SGD: { rate: 1.34, step: 5 },
+    AED: { rate: 3.67, step: 5 },
+    SAR: { rate: 3.75, step: 5 },
+    INR: { rate: 85,   step: 100 },
+    JPY: { rate: 150,  step: 500 },
+    CHF: { rate: 0.88, step: 5 }
+  },
+
+  // Which country gets which extra currency. Add or remove lines freely (two-letter country codes).
+  countryCurrency: {
+    PK: "PKR",
+    GB: "GBP", IM: "GBP", JE: "GBP", GG: "GBP",
+    CA: "CAD", AU: "AUD", NZ: "NZD", SG: "SGD", AE: "AED", SA: "SAR", IN: "INR", JP: "JPY", CH: "CHF",
+    AT: "EUR", BE: "EUR", BG: "EUR", HR: "EUR", CY: "EUR", EE: "EUR", FI: "EUR", FR: "EUR", DE: "EUR", GR: "EUR",
+    IE: "EUR", IT: "EUR", LV: "EUR", LT: "EUR", LU: "EUR", MT: "EUR", NL: "EUR", PT: "EUR", SK: "EUR", SI: "EUR", ES: "EUR"
+  },
+
+  // false: everyone starts on USD (visitors can switch). true: visitors start on their own currency.
+  startWithLocalCurrency: false,
+
   // Add more lines to "features" when you have your real lists
   packages: [
-    { id: "essential", name: "Essential", price: 25000, bundle: 20000, features: ["Professional standard websites."] },
-    { id: "professional", name: "Professional", price: 55000, bundle: 44000, features: ["Interactive websites with medium-level animations."] },
-    { id: "signature-3d", name: "Signature 3D", price: 125000, bundle: 100000, features: ["Advanced 3D and immersive website experiences."], featured: true }
+    { id: "essential", name: "Essential", price: 89, bundle: 69,
+      prices: { PKR: { price: 25000, bundle: 20000 }, GBP: { price: 69, bundle: 55 } },
+      features: ["Professional standard websites."] },
+    { id: "professional", name: "Professional", price: 199, bundle: 159,
+      prices: { PKR: { price: 55000, bundle: 44000 }, GBP: { price: 149, bundle: 119 } },
+      features: ["Interactive websites with medium-level animations."] },
+    { id: "signature-3d", name: "Signature 3D", price: 449, bundle: 359,
+      prices: { PKR: { price: 125000, bundle: 100000 }, GBP: { price: 339, bundle: 269 } },
+      features: ["Advanced 3D and immersive website experiences."], featured: true }
   ],
 
   process: [

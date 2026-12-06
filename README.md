@@ -52,6 +52,8 @@ Start with **SETUP-GUIDE.md**. If Supabase is not set up, the site keeps working
 ## Edit content
 
 - `js/data.js`: contact links, projects, services, package prices and features, process, highlight cards
+  - Prices are in USD. A visitor outside the USA also sees one local currency (`currencies`, `countryCurrency` in this file). Add or change rates and exact prices there.
+- Hell mode (red theme): hold the black hole for 2 seconds (or use the menu switch). Colours live in `css/styles.css` (`:root[data-heat="red"]`), the red picture is `assets/black-hole-red.webp`.
 - `index.html`: hero, studio, section headings, final call to action
 - `css/styles.css`: colours are at the top
 

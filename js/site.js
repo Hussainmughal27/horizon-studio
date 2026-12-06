@@ -70,7 +70,9 @@
       <div class="menu-top"><a class="brand" href="index.html" aria-label="Horizon Web Studio, home">Horizon</a><button class="menu-close" aria-label="Close menu">${bars}</button></div>
       <div class="menu-clip"><div class="menu-body">
         <nav aria-label="Menu">${anchors(menuLinks, "menu-link")}</nav>
-        <button type="button" class="theme-btn" role="switch" aria-checked="false" style="--i:5"><span>Light mode</span><i aria-hidden="true"></i></button>
+        <div class="menu-toggles" style="--i:5">
+          <button type="button" class="switch-btn heat-btn" role="switch" aria-checked="false" data-light="false" aria-keyshortcuts="L" aria-description="Double-click to switch between light and dark"><span>Hell mode</span><i aria-hidden="true"><b class="knob"><svg class="moon" viewBox="0 0 24 24"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5a8.5 8.5 0 1 0 10.7 10.7z"/></svg><svg class="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"/></svg></b></i></button>
+        </div>
         <div class="menu-foot" style="--i:6"><span>© 2026 Horizon</span><a href="mailto:${C.email}">${C.email}</a><span class="status">Accepting New Projects</span></div>
       </div></div>
     </div>`);
@@ -91,21 +93,56 @@
     </div></footer>`);
 
   /* ---------- Light / dark theme (dark is the default) ---------- */
-  const docEl = document.documentElement, themeBtn = $(".theme-btn");
+  const docEl = document.documentElement, modeBtn = $(".heat-btn");
+  // Saves a small setting. Opened straight from a folder (file://), Firefox gives every page its own storage,
+  // so the setting is also kept in window.name, which follows the tab from page to page.
+  // A third way for file:// pages: the choice rides along in the link (?hws=rd means red + dark, cl = cyan + light).
+  const carry = (href) => {
+    if (location.protocol !== "file:") return href;
+    try {
+      const u = new URL(href, location.href);
+      if (u.protocol !== "file:" || u.pathname === location.pathname) return href; // other sites, or a jump inside this page
+      u.searchParams.set("hws", (docEl.dataset.heat === "red" ? "r" : "c") + (docEl.dataset.theme === "light" ? "l" : "d"));
+      return u.href;
+    } catch { return href; }
+  };
+  const keep = (k, v) => {
+    try { localStorage.setItem(k, v); } catch { /* storage blocked: lasts for this page only */ }
+    if (location.protocol !== "file:") return;
+    try { const u = new URL(location.href); if (u.searchParams.has("hws")) { u.searchParams.set("hws", (docEl.dataset.heat === "red" ? "r" : "c") + (docEl.dataset.theme === "light" ? "l" : "d")); history.replaceState(null, "", u.href); } } catch { /* not allowed here: fine */ }
+    try {
+      const n = window.name ? JSON.parse(window.name) : {};
+      if (n && typeof n === "object" && !Array.isArray(n)) { n.hws = n.hws || {}; n.hws[k] = v; window.name = JSON.stringify(n); }
+    } catch { /* window.name belongs to something else: leave it alone */ }
+  };
   const isLight = () => docEl.dataset.theme === "light";
+  const isRed = () => docEl.dataset.heat === "red";
+  function paintBrowserBar() {
+    const c = isLight() ? (isRed() ? "#fbf1f0" : "#f4f8fb") : (isRed() ? "#0a0204" : "#03070d");
+    $$('meta[name="theme-color"]').forEach((m) => { m.content = c; });
+  }
   function setTheme(light) {
     if (light) docEl.dataset.theme = "light"; else delete docEl.dataset.theme;
-    themeBtn.setAttribute("aria-checked", light);
-    $$('meta[name="theme-color"]').forEach((m) => { m.content = light ? "#f4f8fb" : "#03070d"; });
+    modeBtn.dataset.light = light;
+    paintBrowserBar();
     $$('meta[name="color-scheme"]').forEach((m) => { m.content = light ? "light" : "dark"; });
   }
   const savedTheme = () => { try { return localStorage.getItem("hws-theme"); } catch { return null; } };
   setTheme(isLight());
-  themeBtn.addEventListener("click", () => {
+  const flipTheme = () => {
     setTheme(!isLight());
-    try { localStorage.setItem("hws-theme", isLight() ? "light" : "dark"); } catch { /* storage blocked: lasts for this page only */ }
+    keep("hws-theme", isLight() ? "light" : "dark");
     if (hero) onScroll();
+  };
+  // One switch, two jobs: a tap switches Hell mode (red) on or off, a double tap on it switches light or dark.
+  // The tap waits a moment to see whether a second one follows. Keyboard: Enter or Space = Hell mode, L = light or dark.
+  let tapTimer = 0;
+  modeBtn.addEventListener("click", (e) => {
+    if (e.detail === 0) { setHeat(!isRed(), 0); return; }
+    if (tapTimer) { clearTimeout(tapTimer); tapTimer = 0; flipTheme(); return; }
+    tapTimer = setTimeout(() => { tapTimer = 0; setHeat(!isRed(), 0); }, 260);
   });
+  modeBtn.addEventListener("keydown", (e) => { if ((e.key === "l" || e.key === "L") && !e.ctrlKey && !e.metaKey && !e.altKey) { e.preventDefault(); flipTheme(); } });
 
   /* ---------- Page content built from data.js ---------- */
   const fill = (sel, html) => { const el = $(sel); if (el) el.innerHTML = html; };
@@ -132,16 +169,93 @@
   // no published projects yet (for example everything is a draft)
   if (!S.projects.length) fill("#work-cards", '<p class="mono empty-note">New projects are on the way.</p>');
 
-  const money = (n) => "PKR " + n.toLocaleString("en-US");
-  fill("#plans", S.packages.map((p) => `
+  /* ---------- Pricing: US dollars for everyone, plus one local currency ---------- */
+  const BASE = "USD", CUR = S.currencies || {}, COUNTRY = S.countryCurrency || {};
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+  const lsSet = keep;
+  // time zones of the countries that get a local currency (used until the real country is known)
+  const ZONE = { "Asia/Karachi": "PK", "Europe/London": "GB", "Europe/Isle_of_Man": "IM", "Europe/Jersey": "JE", "Europe/Guernsey": "GG",
+    "Asia/Tokyo": "JP", "Asia/Singapore": "SG", "Asia/Dubai": "AE", "Asia/Riyadh": "SA", "Asia/Kolkata": "IN", "Asia/Calcutta": "IN",
+    "Europe/Zurich": "CH", "Pacific/Auckland": "NZ", "Pacific/Chatham": "NZ", "Europe/Rome": "IT", "Europe/Berlin": "DE", "Europe/Paris": "FR",
+    "Europe/Madrid": "ES", "Europe/Amsterdam": "NL", "Europe/Brussels": "BE", "Europe/Vienna": "AT", "Europe/Lisbon": "PT", "Europe/Dublin": "IE",
+    "Europe/Helsinki": "FI", "Europe/Athens": "GR", "Europe/Luxembourg": "LU", "Europe/Malta": "MT", "Europe/Tallinn": "EE", "Europe/Riga": "LV",
+    "Europe/Vilnius": "LT", "Europe/Bratislava": "SK", "Europe/Ljubljana": "SI", "Europe/Zagreb": "HR", "Asia/Nicosia": "CY", "Europe/Sofia": "BG" };
+  const CANADA = /^America\/(Toronto|Vancouver|Edmonton|Winnipeg|Halifax|St_Johns|Regina|Montreal|Moncton|Glace_Bay|Goose_Bay|Iqaluit|Yellowknife|Whitehorse|Dawson|Dawson_Creek|Fort_Nelson|Cambridge_Bay|Rankin_Inlet|Resolute|Swift_Current|Thunder_Bay|Nipigon|Rainy_River|Pangnirtung|Inuvik|Blanc-Sablon|Atikokan|Creston)$/;
+  const cachedCountry = () => {
+    try { const g = JSON.parse(lsGet("hws-geo") || "null"); if (g && /^[A-Z]{2}$/.test(g.c) && Date.now() - g.t < 30 * 864e5) return g.c; } catch { /* ignore */ }
+    return "";
+  };
+  // 1) the country we already know, 2) the visitor's time zone, 3) the region of their browser language
+  function guessCountry() {
+    const known = cachedCountry();
+    if (known) return known;
+    let zone = "";
+    try { zone = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch { /* ignore */ }
+    if (CANADA.test(zone)) return "CA";
+    if (/^Australia\//.test(zone)) return "AU";
+    if (ZONE[zone]) return ZONE[zone];
+    return ((navigator.language || "").split("-")[1] || "").toUpperCase();
+  }
+  const localFor = (country) => { const c = COUNTRY[country]; return c && c !== BASE && CUR[c] ? c : ""; };
+
+  let CODES = [BASE];
+  let cur = BASE;
+  const startCode = (list) => {
+    const saved = lsGet("hws-currency");
+    if (list.includes(saved)) return saved;
+    return S.startWithLocalCurrency && list[1] ? list[1] : BASE;
+  };
+  { const local = localFor(guessCountry()); CODES = local ? [BASE, local] : [BASE]; cur = startCode(CODES); }
+
+  const priceOf = (p, code) => {
+    if (code === BASE) return { price: p.price, bundle: p.bundle };
+    if (p.prices && p.prices[code]) return p.prices[code];
+    const c = CUR[code], round = (n) => Math.max(c.step, Math.round((n * c.rate) / c.step) * c.step);
+    return { price: round(p.price), bundle: round(p.bundle) };
+  };
+  const money = (n, code) => code + " " + n.toLocaleString("en-US");
+  const noteText = () => `All prices are one-time project prices in ${cur}. Website Maintenance is an additional service.`;
+  const note = $("#pricing .one-liner");
+  if (note) note.textContent = noteText();
+
+  fill("#plans", S.packages.map((p) => { const v = priceOf(p, cur); return `
     <article class="plan${p.featured ? " featured" : ""}" data-reveal="up">
       <div><h3 class="tag"><i></i>${esc(p.name)}</h3>
-        <div class="price"><span class="currency">PKR</span><span class="counter" data-from="${p.price * 0.95}" data-counter="${p.price}">${p.price.toLocaleString("en-US")}</span></div>
+        <div class="price" data-switch><span class="currency">${cur}</span><span class="counter" data-from="${Math.round(v.price * 0.95)}" data-counter="${v.price}">${v.price.toLocaleString("en-US")}</span></div>
         <p class="mono per">One-time project price</p>
-        <p class="bundle"><span>Bundle price</span><b>${money(p.bundle)}</b></p></div>
+        <p class="bundle"><span>Bundle price</span><b>${money(v.bundle, cur)}</b></p></div>
       <ul class="features">${p.features.map((f) => `<li>${esc(f)}</li>`).join("")}</ul>
       <div class="plan-foot"><a class="btn${p.featured ? " accent" : ""}" href="contact.html?package=${p.id}" aria-label="Start a project: ${esc(p.name)} package">Start a Project ${arrow}</a></div>
-    </article>`).join(""));
+    </article>`; }).join(""));
+
+  // the USD + local-currency buttons (only when the visitor has a local currency)
+  function drawSwitch(fade) {
+    $(".currency-bar")?.remove();
+    const box = $("#pricing"), plans = $("#plans");
+    if (box) box.classList.toggle("has-switch", CODES.length > 1);
+    if (!plans || CODES.length < 2) return;
+    plans.insertAdjacentHTML("beforebegin", `<div class="currency-bar${fade ? " fade-in" : ""}">
+      <div class="currency-switch" role="group" aria-label="Choose currency">${CODES.map((c) => `<button type="button" data-cur="${c}" aria-pressed="${c === cur}">${c}</button>`).join("")}</div></div>`);
+  }
+  drawSwitch(false);
+
+  // Country found later (first visit): add, change or remove the local button without touching what the visitor sees
+  function useCountry(country) {
+    const local = localFor(country), next = local ? [BASE, local] : [BASE];
+    if (next.join() === CODES.join()) return;
+    CODES = next;
+    if (!CODES.includes(cur)) { cur = BASE; showPrices(false); }
+    else if (S.startWithLocalCurrency && !lsGet("hws-currency") && CODES[1] && cur === BASE) { cur = CODES[1]; showPrices(false); }
+    drawSwitch(true);
+  }
+  if (!cachedCountry() && (window.HWS_CONFIG || {}).GEO_LOOKUP !== false && navigator.doNotTrack !== "1" && !(() => { try { return sessionStorage.getItem("hws-geo-fail"); } catch { return ""; } })()) {
+    const ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 2500);
+    fetch("https://ipapi.co/country/", { signal: ctl.signal }).then((r) => r.text().then((t) => [r.ok, t.trim().toUpperCase()])).then(([ok, c]) => {
+      if (ok && /^[A-Z]{2}$/.test(c)) { lsSet("hws-geo", JSON.stringify({ c, t: Date.now() })); useCountry(c); }
+      else throw new Error("no country");
+    }).catch(() => { try { sessionStorage.setItem("hws-geo-fail", "1"); } catch { /* fine */ } }).finally(() => clearTimeout(timer));
+  }
 
   fill("#process-list", S.process.map((f, i) => `
     <div class="faq-item open" data-reveal="fade" style="--delay:${i * 0.12}s"><h3><button type="button" class="faq-q" aria-expanded="true" aria-controls="step-${i}"><span><em>0${i + 1}</em>${esc(f.title)}</span></button></h3>
@@ -240,9 +354,9 @@
   $$("[data-letters]").forEach((el) => replay.observe(el));
 
   /* ---------- Rolling price counter ---------- */
-  $$("[data-counter]").forEach((el) => {
-    const from = +el.dataset.from, to = +el.dataset.counter;
-    const fmt = (n) => n.toLocaleString("en-US");
+  const fmt = (n) => n.toLocaleString("en-US");
+  function buildCounter(el, from, to) {
+    el.dataset.from = from; el.dataset.counter = to;
     el.setAttribute("role", "img"); el.setAttribute("aria-label", fmt(to));
     const a = fmt(from).padStart(fmt(to).length, " ");
     el.innerHTML = [...fmt(to)].map((c, i) => {
@@ -253,11 +367,79 @@
       const seq = Array.from({ length: steps + 1 }, (_, k) => (start + k) % 10);
       return `<span class="digit" aria-hidden="true"><span class="digit-strip" data-end="${steps}" style="transition-delay:${i * 0.05}s">${seq.map((n) => `<b>${n}</b>`).join("")}</span></span>`;
     }).join("");
+  }
+  const playCounter = (el) => $$(".digit-strip", el).forEach((s) => { s.style.transform = `translateY(${-1.1 * s.dataset.end}em)`; });
+  $$("[data-counter]").forEach((el) => {
+    buildCounter(el, +el.dataset.from, +el.dataset.counter);
     new IntersectionObserver(([e], o) => {
       if (!e.isIntersecting) return;
-      $$(".digit-strip", el).forEach((s) => { s.style.transform = `translateY(${-1.1 * s.dataset.end}em)`; });
+      playCounter(el);
       o.disconnect();
     }, { threshold: 0.6 }).observe(el);
+  });
+
+  /* ---------- Currency switch: old numbers fall with gravity, new ones roll in ---------- */
+  // Breaks an element into pieces and drops them. Returns how long (seconds) the fall lasts.
+  function fallApart(el, group) {
+    let pieces = [...el.children];
+    if (!pieces.length) {
+      pieces = [...el.textContent].map((c) => { const p = document.createElement("span"); p.textContent = c === " " ? " " : c; return p; });
+      el.replaceChildren(...pieces);
+    }
+    let longest = 0;
+    pieces.forEach((p, i) => {
+      const delay = group * 0.06 + i * 0.03;
+      longest = Math.max(longest, delay + 0.72);
+      p.style.setProperty("--dx", `${Math.round((Math.random() - 0.5) * 60)}px`);
+      p.style.setProperty("--rot", `${Math.round((Math.random() - 0.5) * 140)}deg`);
+      p.style.setProperty("--d", `${delay.toFixed(2)}s`);
+      p.classList.add("fall");
+    });
+    return longest;
+  }
+  const rise = (el) => { el.classList.remove("rise"); void el.offsetWidth; el.classList.add("rise"); };
+
+  // Writes the prices for the current currency. animate = true: old numbers are already gone, new ones roll in.
+  function showPrices(animate) {
+    $$("#plans .plan").forEach((pl, i) => {
+      const v = priceOf(S.packages[i], cur);
+      const label = $(".currency", pl), counter = $(".counter", pl), bundle = $(".bundle b", pl);
+      label.textContent = cur; bundle.textContent = money(v.bundle, cur);
+      if (animate) {
+        rise(label); rise(bundle);
+        buildCounter(counter, Math.round(v.price * 0.95), v.price);
+        void counter.offsetWidth; // start from the first frame, then roll to the new number
+        playCounter(counter);
+      } else {
+        counter.textContent = fmt(v.price); counter.dataset.counter = v.price;
+        counter.setAttribute("role", "img"); counter.setAttribute("aria-label", fmt(v.price));
+      }
+    });
+    $$("[data-cur]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cur === cur)));
+    if (note) note.textContent = noteText();
+  }
+
+  let switching = false;
+  function setCurrency(code, byVisitor) {
+    if (switching || code === cur || !CODES.includes(code)) return;
+    switching = true; cur = code;
+    if (byVisitor) lsSet("hws-currency", code);
+    $$("[data-cur]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.cur === code)));
+    if (typeof window.gtag === "function") window.gtag("event", "currency_change", { currency: code });
+    const plans = $$("#plans .plan");
+    let wait = 0;
+    if (!reduceMotion) {
+      plans.forEach((pl, g) => [".currency", ".counter", ".bundle b"].forEach((q) => { const el = $(q, pl); if (el) wait = Math.max(wait, fallApart(el, g)); }));
+    }
+    setTimeout(() => {
+      showPrices(true);
+      switching = false;
+    }, Math.round(wait * 1000));
+  }
+  $("#pricing")?.addEventListener("click", (e) => {
+    const pill = e.target.closest("[data-cur]");
+    if (pill) return setCurrency(pill.dataset.cur, true);
+    if (CODES.length > 1 && e.target.closest("[data-switch]")) setCurrency(CODES[(CODES.indexOf(cur) + 1) % CODES.length], true);
   });
 
   /* ---------- Scroll: navbar, hero fade/parallax, work sidebar ---------- */
@@ -298,6 +480,84 @@
   document.fonts.ready.then(fitHero);
   addEventListener("scroll", () => { if (!ticking) { ticking = true; requestAnimationFrame(onScroll); } }, { passive: true });
   onScroll();
+
+  /* ---------- Hell mode: hold the black hole for 2 seconds ---------- */
+  const heatBtn = $(".heat-btn"), HOLD_MS = 1500;
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let holdTimer = 0, holding = false, settle = 0, startX = 0, startY = 0;
+
+  function setHeat(red, seconds) {
+    const t = seconds === 0 ? 0 : calm ? 0.4 : seconds;
+    clearTimeout(settle);
+    docEl.style.setProperty("--heat-dur", t + "s");
+    docEl.style.setProperty("--heat-time", t + "s");
+    if (hero) hero.classList.add("igniting");
+    if (red) docEl.dataset.heat = "red"; else delete docEl.dataset.heat;
+    if (heatBtn) heatBtn.setAttribute("aria-checked", red);
+    paintBrowserBar();
+    keep("hws-heat", red ? "red" : "cyan");
+    settle = setTimeout(() => {
+      docEl.style.removeProperty("--heat-dur"); docEl.style.removeProperty("--heat-time");
+      if (hero) hero.classList.remove("igniting");
+    }, t * 1000 + 250);
+  }
+  paintBrowserBar();
+  if (heatBtn) heatBtn.setAttribute("aria-checked", isRed());
+
+  if (hero) {
+    const picture = $(".hero-bg img:not(.hero-red)", hero);
+    // the black hole sits at the same spot of the picture on every screen size
+    const zone = () => {
+      const r = picture.getBoundingClientRect();
+      return { x: r.left + r.width * 0.505, y: r.top + r.height * 0.504, r: r.width * 0.15, box: r };
+    };
+    const inZone = (x, y) => { const z = zone(); return Math.hypot(x - z.x, y - z.y) <= z.r; };
+
+    const wave = () => {
+      if (calm) return;
+      const z = zone(), h = hero.getBoundingClientRect();
+      hero.style.setProperty("--hx", z.x - h.left + "px");
+      hero.style.setProperty("--hy", z.y - h.top + "px");
+      hero.style.setProperty("--hr", z.r * 1.7 + "px");
+      hero.classList.remove("wave"); void hero.offsetWidth; hero.classList.add("wave");
+      setTimeout(() => hero.classList.remove("wave"), 3600);
+    };
+    const commit = () => {
+      holding = false; hero.classList.remove("charging");
+      try { navigator.vibrate && navigator.vibrate(40); } catch { /* not supported */ }
+      wave();
+      setHeat(!isRed(), 3.6);
+    };
+    const begin = () => {
+      if (holding || hero.classList.contains("igniting")) return;
+      holding = true; hero.classList.add("charging");
+      holdTimer = setTimeout(commit, HOLD_MS);
+    };
+    const release = () => {
+      if (!holding) return;
+      holding = false; clearTimeout(holdTimer); hero.classList.remove("charging");
+    };
+
+    hero.addEventListener("pointerdown", (e) => {
+      if (e.pointerType === "mouse" && e.button !== 0) return;
+      if (e.target.closest("a, button")) return;
+      if (!inZone(e.clientX, e.clientY)) return;
+      startX = e.clientX; startY = e.clientY;
+      begin();
+    });
+    addEventListener("pointermove", (e) => { if (holding && Math.hypot(e.clientX - startX, e.clientY - startY) > 26) release(); }, { passive: true });
+    hero.addEventListener("pointermove", (e) => {
+      if (e.pointerType !== "mouse") return;
+      const on = !e.target.closest("a, button") && inZone(e.clientX, e.clientY);
+      hero.classList.toggle("can-ignite", on);
+    }, { passive: true });
+    hero.addEventListener("pointerleave", () => hero.classList.remove("can-ignite"));
+    ["pointerup", "pointercancel", "blur"].forEach((n) => addEventListener(n, release));
+    document.addEventListener("visibilitychange", () => { if (document.hidden) release(); });
+    // no pop-up menu or picture drag while holding (phones show one on a long press)
+    hero.addEventListener("contextmenu", (e) => { if (holding || inZone(e.clientX, e.clientY)) e.preventDefault(); });
+    hero.addEventListener("dragstart", (e) => e.preventDefault());
+  }
   nav.addEventListener("focusin", () => nav.classList.remove("is-hidden"));
 
   /* ---------- Smooth wheel scrolling (stands in for Lenis) ---------- */
@@ -325,6 +585,11 @@
   // content is injected by script, so jump to #section links once it exists
   if (location.hash.length > 1) addEventListener("load", () => document.getElementById(location.hash.slice(1))?.scrollIntoView());
 
+  ["click", "auxclick"].forEach((n) => document.addEventListener(n, (e) => {
+    const a = e.target.closest && e.target.closest("a[href]");
+    if (a && location.protocol === "file:") a.href = carry(a.href);
+  }, true));
+
   /* ---------- Page wipe ---------- */
   // Browsers that can animate between two pages use the CSS rule in styles.css.
   // Others (and files opened from disk) get this two-step wipe instead.
@@ -333,6 +598,7 @@
   store((st) => st.removeItem("hws-wipe"));
   setTimeout(() => document.documentElement.classList.remove("arriving"), 600);
   function go(href) {
+    href = carry(href);
     if (nativeWipe || reduced) { location.href = href; return; }
     const cover = Object.assign(document.createElement("div"), { className: "cover" });
     cover.setAttribute("aria-hidden", "true");
